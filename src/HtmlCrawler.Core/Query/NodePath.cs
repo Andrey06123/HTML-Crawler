@@ -64,21 +64,57 @@ namespace HtmlCrawler.Core.Query
             return sb.ToString();
         }
 
-        /// <summary>Compares two locations in document order.</summary>
+        /// <summary>Compares two locations in document order (an ancestor precedes its descendants). Allocation-free.</summary>
         public static int CompareDocumentOrder(NodePath a, NodePath b)
         {
-            int[] x = a.Indices();
-            int[] y = b.Indices();
-            int n = x.Length < y.Length ? x.Length : y.Length;
-            for (int i = 0; i < n; i++)
+            NodePath x = a;
+            NodePath y = b;
+            while (x.Depth > y.Depth)
             {
-                if (x[i] != y[i])
-                {
-                    return x[i] < y[i] ? -1 : 1;
-                }
+                x = x.Parent;
             }
 
-            return x.Length - y.Length;
+            while (y.Depth > x.Depth)
+            {
+                y = y.Parent;
+            }
+
+            // Walk up together; the top-most differing index decides.
+            int decision = 0;
+            while (x != null)
+            {
+                if (x.Index != y.Index)
+                {
+                    decision = x.Index < y.Index ? -1 : 1;
+                }
+
+                x = x.Parent;
+                y = y.Parent;
+            }
+
+            if (decision != 0)
+            {
+                return decision;
+            }
+
+            return a.Depth == b.Depth ? 0 : (a.Depth < b.Depth ? -1 : 1);
+        }
+
+        /// <summary>True when <paramref name="ancestor"/> is the same location as <paramref name="path"/> or above it.</summary>
+        public static bool IsAncestorOrSelf(NodePath ancestor, NodePath path)
+        {
+            if (path.Depth < ancestor.Depth)
+            {
+                return false;
+            }
+
+            NodePath p = path;
+            while (p.Depth > ancestor.Depth)
+            {
+                p = p.Parent;
+            }
+
+            return CompareDocumentOrder(ancestor, p) == 0;
         }
     }
 }

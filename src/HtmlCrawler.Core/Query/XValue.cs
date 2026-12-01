@@ -149,8 +149,10 @@ namespace HtmlCrawler.Core.Query
                 n = -n;
             }
 
-            double whole = System.Math.Floor(n);
-            double fraction = n - whole;
+            // Round to 6 decimals, then print the integer part and the trimmed fraction.
+            double scaled = System.Math.Round(n * 1000000);
+            double whole = System.Math.Floor(scaled / 1000000);
+            long micro = (long)(scaled - whole * 1000000);
             if (whole == 0)
             {
                 sb.Append('0');
@@ -171,16 +173,22 @@ namespace HtmlCrawler.Core.Query
                 }
             }
 
-            if (fraction > 1e-9)
+            if (micro > 0)
             {
-                sb.Append('.');
-                for (int i = 0; i < 6 && fraction > 1e-9; i++)
+                var fractionDigits = new char[6];
+                for (int i = 5; i >= 0; i--)
                 {
-                    fraction *= 10;
-                    int d = (int)fraction;
-                    sb.Append((char)('0' + d));
-                    fraction -= d;
+                    fractionDigits[i] = (char)('0' + (int)(micro % 10));
+                    micro /= 10;
                 }
+
+                int length = 6;
+                while (fractionDigits[length - 1] == '0')
+                {
+                    length--;
+                }
+
+                sb.Append('.').Append(new string(fractionDigits, 0, length));
             }
 
             return sb.ToString();

@@ -97,6 +97,20 @@ namespace HtmlCrawler.Core.Collections
             return -1;
         }
 
+        /// <summary>Removes every element from <paramref name="newCount"/> to the end.</summary>
+        public void Truncate(int newCount)
+        {
+            for (int i = newCount; i < count; i++)
+            {
+                items[i] = default;
+            }
+
+            if (newCount < count)
+            {
+                count = newCount;
+            }
+        }
+
         public void Clear()
         {
             for (int i = 0; i < count; i++)

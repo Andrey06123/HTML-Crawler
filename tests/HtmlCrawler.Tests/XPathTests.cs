@@ -64,9 +64,21 @@ namespace HtmlCrawler.Tests
         [InlineData("/html/body/*[name()='a']", new[] { "w3schools" })]
         [InlineData("//HTML/BODY/P[@ID='p3']", new[] { "Text3" })]
         [InlineData("//html/body/span", new string[0])]
+        [InlineData("//div//text()", new[] { "Text4", "Text5" })]
+        [InlineData("//div/..", new[] { "<p>Text1</p><p>Text2</p><p id='p3'>Text3</p><div><div>Text4</div><p>Text5</p></div><table><tr><td>11</td></tr><tr><td>22</td></tr></table><table id='table2'><tr><td>33</td></tr><tr><td>44</td></tr></table><a href=\"http://https://www.w3schools.com\">w3schools</a><img src=\"img_girl.bmp\"/>", "<div>Text4</div><p>Text5</p>" })]
         public void ExtendedXPath(string path, string[] expected)
         {
             Assert.Equal(expected, Values(path));
+        }
+
+        [Fact]
+        public void DescendantResultsAreInDocumentOrder()
+        {
+            const string html = "<div><b>1</b><i><b>2</b></i><b>3</b></div>";
+            Assert.Equal(new[] { "1", "2", "3" }, Values("//b", html));
+            Assert.Equal(new[] { "1", "2", "3" }, Values("//div//b", html));
+            Assert.Equal(new[] { "1", "2", "3" }, Values("//*/b", html));
+            Assert.Equal(new[] { "1", "3" }, Values("//div/b", html));
         }
 
         [Theory]

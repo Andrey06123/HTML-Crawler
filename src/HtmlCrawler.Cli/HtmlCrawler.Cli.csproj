@@ -11,6 +11,7 @@
     <Nullable>disable</Nullable>
     <AssemblyName>HtmlCrawler</AssemblyName>
     <RootNamespace>HtmlCrawler.Cli</RootNamespace>
+    <ServerGarbageCollection>true</ServerGarbageCollection>
   </PropertyGroup>
 
 </Project>

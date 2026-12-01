@@ -13,6 +13,7 @@ namespace HtmlCrawler.Cli
     {
         private readonly TextWriter output;
         private HtmlDocument document;
+        private readonly SearchOptions searchOptions = new SearchOptions();
 
         public Shell(TextWriter output)
         {
@@ -55,6 +56,17 @@ namespace HtmlCrawler.Cli
                         Require(args, 2, "SAVE <file.html>");
                         RequireDocument().Save(args[1]);
                         output.WriteLine("Saved to " + Path.GetFullPath(args[1]));
+                        break;
+                    case "parallel":
+                        SetParallel(args);
+                        break;
+                    case "bench":
+                        Require(args, 2, "BENCH \"<path>\" [repetitions]");
+                        Bench(args);
+                        break;
+                    case "generate":
+                        Require(args, 3, "GENERATE <file.html> <sections>");
+                        Generate(args[1], args[2]);
                         break;
                     default:
                         output.WriteLine("Unknown command '" + args[0] + "'. Type HELP for the list of commands.");
@@ -99,7 +111,7 @@ namespace HtmlCrawler.Cli
         private void Print(string path)
         {
             HtmlDocument doc = RequireDocument();
-            MyList<XPathMatch> matches = XPathEngine.Select(doc.Root, path);
+            MyList<XPathMatch> matches = XPathEngine.Select(doc.Root, path, searchOptions);
             if (matches.Count == 0)
             {
                 output.WriteLine("(no matches)");
@@ -118,6 +130,91 @@ namespace HtmlCrawler.Cli
                     output.WriteLine(value);
                 }
             }
+        }
+
+        private void SetParallel(MyList<string> args)
+        {
+            if (args.Count >= 2)
+            {
+                string mode = Txt.ToLower(args[1]);
+                if (Txt.AreEqual(mode, "on"))
+                {
+                    searchOptions.Parallel = true;
+                }
+                else if (Txt.AreEqual(mode, "off"))
+                {
+                    searchOptions.Parallel = false;
+                }
+                else
+                {
+                    throw new CommandException("Usage: PARALLEL ON|OFF [threads]");
+                }
+            }
+
+            if (args.Count >= 3)
+            {
+                if (!Txt.TryParseInt(args[2], out int threads) || threads < 1)
+                {
+                    throw new CommandException("The number of threads must be a positive integer.");
+                }
+
+                searchOptions.MaxThreads = threads;
+            }
+
+            output.WriteLine("Parallel search: " + (searchOptions.Parallel ? "ON" : "OFF") + ", threads: " + Txt.FromInt(searchOptions.MaxThreads));
+        }
+
+        private void Bench(MyList<string> args)
+        {
+            HtmlDocument doc = RequireDocument();
+            int repetitions = 5;
+            if (args.Count >= 3 && (!Txt.TryParseInt(args[2], out repetitions) || repetitions < 1))
+            {
+                throw new CommandException("The number of repetitions must be a positive integer.");
+            }
+
+            XPathQuery query = XPathParser.Parse(args[1]);
+            var parallel = new SearchOptions { Parallel = true, MaxThreads = searchOptions.MaxThreads };
+
+            // Warm-up (JIT) and correctness check.
+            MyList<XPathMatch> a = XPathEngine.Select(doc.Root, query, SearchOptions.Sequential);
+            MyList<XPathMatch> b = XPathEngine.Select(doc.Root, query, parallel);
+            bool same = a.Count == b.Count;
+            for (int i = 0; same && i < a.Count; i++)
+            {
+                same = ReferenceEquals(a[i].Node, b[i].Node);
+            }
+
+            double sequentialMs = Measure(doc, query, SearchOptions.Sequential, repetitions);
+            double parallelMs = Measure(doc, query, parallel, repetitions);
+            output.WriteLine("Matches: " + Txt.FromInt(a.Count) + (same ? " (identical results)" : " (RESULTS DIFFER!)"));
+            output.WriteLine("Sequential: " + Numbers.Format(Round(sequentialMs)) + " ms");
+            output.WriteLine("Parallel (" + Txt.FromInt(parallel.MaxThreads) + " threads): " + Numbers.Format(Round(parallelMs)) + " ms");
+            output.WriteLine("Speed-up: x" + Numbers.Format(Round(sequentialMs / parallelMs)));
+        }
+
+        private static double Measure(HtmlDocument doc, XPathQuery query, SearchOptions options, int repetitions)
+        {
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            for (int i = 0; i < repetitions; i++)
+            {
+                XPathEngine.Select(doc.Root, query, options);
+            }
+
+            return watch.Elapsed.TotalMilliseconds / repetitions;
+        }
+
+        private static double Round(double value) => Math.Round(value, 2);
+
+        private void Generate(string path, string sectionsText)
+        {
+            if (!Txt.TryParseInt(sectionsText, out int sections) || sections < 1)
+            {
+                throw new CommandException("The number of sections must be a positive integer.");
+            }
+
+            File.WriteAllText(path, DocumentGenerator.Generate(sections));
+            output.WriteLine("Generated " + Path.GetFullPath(path) + " with " + Txt.FromInt(sections) + " sections. Use LOAD to open it.");
         }
 
         private HtmlDocument RequireDocument()
@@ -145,6 +242,9 @@ namespace HtmlCrawler.Cli
             output.WriteLine("  PRINT \"<path>\"          print the matching parts (\"//\" = whole document)");
             output.WriteLine("  TREE                    show the tree model");
             output.WriteLine("  SAVE <file.html>        write the current document to a file");
+            output.WriteLine("  PARALLEL ON|OFF [n]     parallel search on/off, n = number of threads");
+            output.WriteLine("  BENCH \"<path>\" [reps]   compare sequential and parallel search time");
+            output.WriteLine("  GENERATE <file> <n>     create a large test document with n sections");
             output.WriteLine("  HELP                    this help");
             output.WriteLine("  EXIT                    quit");
         }
