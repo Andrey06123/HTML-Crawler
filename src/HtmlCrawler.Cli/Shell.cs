@@ -49,6 +49,11 @@ namespace HtmlCrawler.Cli
                         Require(args, 2, "PRINT \"<path>\"");
                         Print(args[1]);
                         break;
+                    case "set":
+                        Require(args, 3, "SET \"<path>\" \"<text or html>\"");
+                        int changed = TreeEditor.Set(RequireDocument(), args[1], args[2], searchOptions);
+                        output.WriteLine(changed == 0 ? "(no matches)" : "Updated " + Txt.FromInt(changed) + " node(s).");
+                        break;
                     case "tree":
                         output.Write(HtmlWriter.Structure(RequireDocument().Root));
                         break;
@@ -80,6 +85,10 @@ namespace HtmlCrawler.Cli
             catch (XPathException e)
             {
                 output.WriteLine("Path error: " + e.Message);
+            }
+            catch (InvalidOperationException e)
+            {
+                output.WriteLine("Error: " + e.Message);
             }
             catch (CommandException e)
             {
@@ -240,6 +249,8 @@ namespace HtmlCrawler.Cli
             output.WriteLine("Commands:");
             output.WriteLine("  LOAD <file.html>        load and parse an HTML file");
             output.WriteLine("  PRINT \"<path>\"          print the matching parts (\"//\" = whole document)");
+            output.WriteLine("  SET \"<path>\" \"<value>\"  replace the content of the matching nodes with text/HTML");
+            output.WriteLine("                          (attributes: SET \"//a/@href\" \"x.html\")");
             output.WriteLine("  TREE                    show the tree model");
             output.WriteLine("  SAVE <file.html>        write the current document to a file");
             output.WriteLine("  PARALLEL ON|OFF [n]     parallel search on/off, n = number of threads");

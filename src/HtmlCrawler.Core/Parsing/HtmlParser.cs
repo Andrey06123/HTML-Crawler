@@ -354,12 +354,26 @@ namespace HtmlCrawler.Core.Parsing
                 return;
             }
 
+            if (!preformatted)
+            {
+                // Keep one separating space next to sibling elements ("Hello <b>world</b>"),
+                // but not at the start of an element or before its closing tag.
+                bool spaceBefore = Txt.IsWhitespace(raw[0]) && parent.Children.Count > 0;
+                bool spaceAfter = Txt.IsWhitespace(raw[raw.Length - 1]) && end < src.Length && !Txt.MatchAt(src, end, "</");
+                if (spaceBefore || spaceAfter)
+                {
+                    text = new TextBuilder().Append(spaceBefore ? " " : string.Empty).Append(text)
+                        .Append(spaceAfter ? " " : string.Empty).ToString();
+                }
+            }
+
             // Merge with a previous text sibling (happens with a lone '<').
             int last = parent.Children.Count - 1;
             if (last >= 0 && parent.Children[last].Type == HtmlNodeType.Text)
             {
                 HtmlNode previous = parent.Children[last];
-                string joiner = !preformatted && (Txt.IsWhitespace(raw[0]) || previous.Text.Length == 0) ? " " : string.Empty;
+                bool alreadySpaced = text[0] == ' ' || (previous.Text.Length > 0 && previous.Text[previous.Text.Length - 1] == ' ');
+                string joiner = !preformatted && !alreadySpaced && Txt.IsWhitespace(raw[0]) ? " " : string.Empty;
                 previous.Text = new TextBuilder().Append(previous.Text).Append(joiner).Append(text).ToString();
                 return;
             }

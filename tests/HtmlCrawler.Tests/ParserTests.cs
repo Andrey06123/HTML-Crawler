@@ -66,6 +66,16 @@ namespace HtmlCrawler.Tests
             Assert.Equal(column, error.Column);
         }
 
+        [Theory]
+        [InlineData("<p>Hello <b>world</b> !</p>", "Hello <b>world</b> !")]
+        [InlineData("<p>\n   Hello\n   there\n</p>", "Hello there")]
+        [InlineData("<p>a < b</p>", "a < b")]
+        public void WhitespaceIsNormalized(string html, string inner)
+        {
+            HtmlNode root = HtmlParser.ParseDocument(html);
+            Assert.Equal(inner, root.Children[0].InnerHtml());
+        }
+
         [Fact]
         public void PrettyPrintRoundTrips()
         {

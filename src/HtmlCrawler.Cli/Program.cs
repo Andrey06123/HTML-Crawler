@@ -53,6 +53,11 @@ namespace HtmlCrawler.Cli
                     return 0;
                 }
 
+                if (line.Length > 0 && line[0] == '﻿')
+                {
+                    line = Txt.Sub(line, 1); // byte-order mark from piped input
+                }
+
                 MyList<string> parts;
                 try
                 {

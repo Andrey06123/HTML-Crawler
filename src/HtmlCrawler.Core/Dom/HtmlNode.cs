@@ -100,6 +100,14 @@ namespace HtmlCrawler.Core.Dom
 
         internal void AddAttribute(HtmlAttribute attribute) => Attributes.Add(attribute);
 
+        /// <summary>New node with the same type, name, text, position and attributes, but no children and RefCount 0.</summary>
+        internal HtmlNode CloneShallowFields()
+        {
+            var clone = new HtmlNode(Type, Name) { Text = Text, Line = Line, Column = Column };
+            clone.Attributes = Attributes.ShallowClone(); // HtmlAttribute is immutable, sharing it is safe
+            return clone;
+        }
+
         internal void AppendChild(HtmlNode child)
         {
             Children.Add(child);
