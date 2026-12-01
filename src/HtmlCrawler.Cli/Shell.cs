@@ -1,6 +1,8 @@
 using System;
 using System.IO;
+using HtmlCrawler.Core.Archive;
 using HtmlCrawler.Core.Collections;
+using HtmlCrawler.Core.Compression;
 using HtmlCrawler.Core.Dom;
 using HtmlCrawler.Core.Parsing;
 using HtmlCrawler.Core.Query;
@@ -73,6 +75,14 @@ namespace HtmlCrawler.Cli
                         RequireDocument().Save(args[1]);
                         output.WriteLine("Saved to " + Path.GetFullPath(args[1]));
                         break;
+                    case "archive":
+                        Require(args, 2, "ARCHIVE <file.hca>");
+                        Archive(args[1]);
+                        break;
+                    case "unarchive":
+                        Require(args, 2, "UNARCHIVE <file.hca> [extract directory]");
+                        Unarchive(args[1], args.Count > 2 ? args[2] : null);
+                        break;
                     case "parallel":
                         SetParallel(args);
                         break;
@@ -105,6 +115,10 @@ namespace HtmlCrawler.Cli
             {
                 output.WriteLine("Error: " + e.Message);
             }
+            catch (CorruptDataException e)
+            {
+                output.WriteLine("Archive error: " + e.Message);
+            }
             catch (IOException e)
             {
                 output.WriteLine("I/O error: " + e.Message);
@@ -124,8 +138,49 @@ namespace HtmlCrawler.Cli
                 throw new CommandException("File not found: " + path);
             }
 
+            if (HtmlArchive.IsArchive(path))
+            {
+                Unarchive(path, null);
+                return;
+            }
+
             document = HtmlDocument.Load(path);
             output.WriteLine("Loaded " + document.SourcePath);
+        }
+
+        private void Archive(string path)
+        {
+            HtmlArchive.Report report = HtmlArchive.Save(RequireDocument(), path);
+            output.WriteLine("Archived to " + Path.GetFullPath(path));
+            output.WriteLine("  resources: " + (report.Resources.Count == 0 ? "(none)" : Txt.Join(report.Resources, ", ")));
+            if (report.Missing.Count > 0)
+            {
+                output.WriteLine("  WARNING, files not found (not archived): " + Txt.Join(report.Missing, ", "));
+            }
+
+            PrintRatio(report);
+        }
+
+        private void Unarchive(string path, string directory)
+        {
+            if (!File.Exists(path))
+            {
+                throw new CommandException("File not found: " + path);
+            }
+
+            document = HtmlArchive.Load(path, out HtmlArchive.Report report, directory);
+            output.WriteLine("Loaded archive " + Path.GetFullPath(path));
+            output.WriteLine("  document: " + document.SourcePath);
+            output.WriteLine("  resources extracted to " + report.ExtractedTo + ": " +
+                (report.Resources.Count == 0 ? "(none)" : Txt.Join(report.Resources, ", ")));
+            PrintRatio(report);
+        }
+
+        private void PrintRatio(HtmlArchive.Report report)
+        {
+            double percent = report.OriginalBytes == 0 ? 100 : 100.0 * report.ArchiveBytes / report.OriginalBytes;
+            output.WriteLine("  size: " + Txt.FromInt(report.OriginalBytes) + " bytes -> " + Txt.FromInt(report.ArchiveBytes) +
+                " bytes (" + Numbers.Format(Math.Round(percent, 1)) + "%)");
         }
 
         private void Print(string path)
@@ -267,6 +322,9 @@ namespace HtmlCrawler.Cli
             output.WriteLine("  TREE                    show the tree model (shared nodes are marked)");
             output.WriteLine("  STATS                   document nodes vs. node objects in memory");
             output.WriteLine("  SAVE <file.html>        write the current document to a file");
+            output.WriteLine("  ARCHIVE <file.hca>      save document + images in one compressed file");
+            output.WriteLine("  UNARCHIVE <file.hca> [dir]  load an archive (resources extracted to dir)");
+            output.WriteLine("                          LOAD also recognizes archives");
             output.WriteLine("  PARALLEL ON|OFF [n]     parallel search on/off, n = number of threads");
             output.WriteLine("  BENCH \"<path>\" [reps]   compare sequential and parallel search time");
             output.WriteLine("  GENERATE <file> <n>     create a large test document with n sections");
