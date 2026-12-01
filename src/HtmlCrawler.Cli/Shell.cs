@@ -3,6 +3,7 @@ using System.IO;
 using HtmlCrawler.Core.Collections;
 using HtmlCrawler.Core.Dom;
 using HtmlCrawler.Core.Parsing;
+using HtmlCrawler.Core.Query;
 using HtmlCrawler.Core.Text;
 
 namespace HtmlCrawler.Cli
@@ -64,6 +65,10 @@ namespace HtmlCrawler.Cli
             {
                 output.WriteLine("HTML error: " + e.Message);
             }
+            catch (XPathException e)
+            {
+                output.WriteLine("Path error: " + e.Message);
+            }
             catch (CommandException e)
             {
                 output.WriteLine("Error: " + e.Message);
@@ -94,13 +99,25 @@ namespace HtmlCrawler.Cli
         private void Print(string path)
         {
             HtmlDocument doc = RequireDocument();
-            if (Txt.AreEqual(Txt.Trim(path), "//"))
+            MyList<XPathMatch> matches = XPathEngine.Select(doc.Root, path);
+            if (matches.Count == 0)
             {
-                output.Write(doc.ToHtml());
+                output.WriteLine("(no matches)");
                 return;
             }
 
-            throw new CommandException("Only PRINT \"//\" is supported at the moment.");
+            for (int i = 0; i < matches.Count; i++)
+            {
+                string value = matches[i].Value;
+                if (Txt.EndsWith(value, "\n"))
+                {
+                    output.Write(value);
+                }
+                else
+                {
+                    output.WriteLine(value);
+                }
+            }
         }
 
         private HtmlDocument RequireDocument()
@@ -125,7 +142,7 @@ namespace HtmlCrawler.Cli
         {
             output.WriteLine("Commands:");
             output.WriteLine("  LOAD <file.html>        load and parse an HTML file");
-            output.WriteLine("  PRINT \"//\"              print the whole document");
+            output.WriteLine("  PRINT \"<path>\"          print the matching parts (\"//\" = whole document)");
             output.WriteLine("  TREE                    show the tree model");
             output.WriteLine("  SAVE <file.html>        write the current document to a file");
             output.WriteLine("  HELP                    this help");
