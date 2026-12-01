@@ -94,6 +94,9 @@ namespace HtmlCrawler.Cli
                         Require(args, 3, "GENERATE <file.html> <sections>");
                         Generate(args[1], args[2]);
                         break;
+                    case "view":
+                        View();
+                        break;
                     default:
                         output.WriteLine("Unknown command '" + args[0] + "'. Type HELP for the list of commands.");
                         break;
@@ -292,6 +295,65 @@ namespace HtmlCrawler.Cli
             output.WriteLine("Generated " + Path.GetFullPath(path) + " with " + Txt.FromInt(sections) + " sections. Use LOAD to open it.");
         }
 
+        /// <summary>
+        /// Opens the current (possibly modified) document in the GDI viewer: the document and its images
+        /// are passed as a temporary archive, so unsaved SET/COPY changes are shown too.
+        /// </summary>
+        private void View()
+        {
+            HtmlDocument doc = RequireDocument();
+            string viewer = FindViewer();
+            if (viewer == null)
+            {
+                throw new CommandException("HtmlCrawler.Viewer.exe was not found. Build it with: dotnet build src/HtmlCrawler.Viewer");
+            }
+
+            string temp = Path.Combine(Path.GetTempPath(), "HtmlCrawlerViewer");
+            Directory.CreateDirectory(temp);
+            string name = doc.SourcePath == null ? "document" : Path.GetFileNameWithoutExtension(doc.SourcePath);
+            string archive = Path.Combine(temp, name + HtmlArchive.Extension);
+            HtmlArchive.Save(doc, archive);
+
+            var start = new System.Diagnostics.ProcessStartInfo(viewer) { UseShellExecute = false };
+            start.ArgumentList.Add(archive);
+            System.Diagnostics.Process.Start(start);
+            output.WriteLine("Opened the viewer.");
+        }
+
+        /// <summary>Looks for the viewer next to this program, then in the build output of the source tree.</summary>
+        private static string FindViewer()
+        {
+            const string exe = "HtmlCrawler.Viewer.exe";
+            string here = AppContext.BaseDirectory;
+            if (File.Exists(Path.Combine(here, exe)))
+            {
+                return Path.Combine(here, exe);
+            }
+
+            string[] configurations = { "Release", "Debug" };
+            DirectoryInfo dir = new DirectoryInfo(here);
+            for (int up = 0; up < 8 && dir != null; up++, dir = dir.Parent)
+            {
+                for (int c = 0; c < configurations.Length; c++)
+                {
+                    string[] candidates =
+                    {
+                        Path.Combine(dir.FullName, "HtmlCrawler.Viewer", "bin", configurations[c], "net9.0-windows", exe),
+                        Path.Combine(dir.FullName, "src", "HtmlCrawler.Viewer", "bin", configurations[c], "net9.0-windows", exe),
+                    };
+                    for (int i = 0; i < candidates.Length; i++)
+                    {
+                        if (File.Exists(candidates[i]))
+                        {
+                            return candidates[i];
+                        }
+                    }
+                }
+            }
+
+            return null;
+        }
+
         private HtmlDocument RequireDocument()
         {
             if (document == null)
@@ -328,6 +390,7 @@ namespace HtmlCrawler.Cli
             output.WriteLine("  PARALLEL ON|OFF [n]     parallel search on/off, n = number of threads");
             output.WriteLine("  BENCH \"<path>\" [reps]   compare sequential and parallel search time");
             output.WriteLine("  GENERATE <file> <n>     create a large test document with n sections");
+            output.WriteLine("  VIEW                    show the current document in the GDI viewer (Windows)");
             output.WriteLine("  HELP                    this help");
             output.WriteLine("  EXIT                    quit");
         }
