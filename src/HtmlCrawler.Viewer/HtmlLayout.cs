@@ -29,6 +29,9 @@ namespace HtmlCrawler.Viewer
         public Color Color;
         public Image Image;
 
+        /// <summary>The HTML node this drawing comes from (used to link the page with the tree view).</summary>
+        public HtmlNode Source;
+
         public DrawCommand Offset(float dx, float dy)
         {
             var copy = (DrawCommand)MemberwiseClone();
@@ -208,6 +211,7 @@ namespace HtmlCrawler.Viewer
             private float width;
             private float cursor;
             private bool pendingSpace;
+            private HtmlNode currentSource;
             private float lastBottomMargin;
 
             public Flow(HtmlLayout owner, float x, float y, float width, MyList<DrawCommand> output)
@@ -269,6 +273,7 @@ namespace HtmlCrawler.Viewer
                 switch (node.Type)
                 {
                     case HtmlNodeType.Text:
+                        currentSource = node;
                         Text(node.Text, style);
                         return;
                     case HtmlNodeType.Element:
@@ -345,6 +350,7 @@ namespace HtmlCrawler.Viewer
                     case "li":
                         EndLine();
                         cursor = 0;
+                        currentSource = node;
                         AddWord("•", style, false);
                         cursor += 6;
                         Children(node, style);
@@ -436,6 +442,7 @@ namespace HtmlCrawler.Viewer
 
             private void Image(HtmlNode node)
             {
+                currentSource = node;
                 Image image = owner.LoadImage(node.GetAttribute("src"));
                 float w = image?.Width ?? 24;
                 float h = image?.Height ?? 24;
@@ -469,6 +476,7 @@ namespace HtmlCrawler.Viewer
 
             private void Place(DrawCommand command, float space)
             {
+                command.Source = command.Source ?? currentSource;
                 command.X = x + cursor + space;
                 cursor += space + command.Width;
                 line.Add(command);
@@ -555,6 +563,7 @@ namespace HtmlCrawler.Viewer
                         Output.Add(new DrawCommand
                         {
                             Kind = DrawKind.Border,
+                            Source = cells[c],
                             X = cellX,
                             Y = top,
                             Width = widths[c],

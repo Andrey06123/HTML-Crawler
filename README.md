@@ -134,6 +134,24 @@ A WinForms program with a small layout engine.
 - **GDI:** text is measured and drawn with GDI (`TextRenderer`).
 - **Usage:** it opens `.html` and `.hca` files, and the console's `VIEW` command opens the current document in it.
 
+The window has two panes:
+- **Rendered page (left):** the document as drawn by the layout engine.
+- **Document tree (right):** a graphical diagram of the tree on a dark canvas.
+  - Nodes are colour-coded cards (structure, containers, text content, tables, links, images, text) joined by curved connectors.
+  - Mouse wheel zooms, dragging pans, double-click fits the tree to the window.
+  - Nodes shared after COPY have a dashed outline and a `shared xN` badge.
+- **Linked selection:** clicking a node in either pane highlights it in the other and puts its XPath in the query box.
+- **XPath box:** `Find` makes the matches glow in the tree and highlights them on the page. `Try` lists ready-made queries.
+
+The viewer has built-in examples (menu **Examples**, or a command-line argument):
+
+```
+HtmlCrawler.Viewer.exe                        the assignment's document (shown by default)
+HtmlCrawler.Viewer.exe --example=copy         the same document after two COPY commands (shared nodes)
+HtmlCrawler.Viewer.exe --example=showcase     a richer page: headings, list, table, links, image
+HtmlCrawler.Viewer.exe <file.html | file.hca>
+```
+
 ## Project layout
 
 | Path | Contents |

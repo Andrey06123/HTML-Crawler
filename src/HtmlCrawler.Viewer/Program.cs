@@ -4,7 +4,9 @@ using System.Windows.Forms;
 namespace HtmlCrawler.Viewer
 {
     /// <summary>
-    /// GDI visualization of a document: HtmlCrawler.Viewer.exe [file.html | file.hca]
+    /// GDI visualization of a document:
+    /// HtmlCrawler.Viewer.exe [file.html | file.hca | --example=assignment|copy|showcase]
+    /// Without arguments the assignment's example document is shown.
     /// </summary>
     internal static class Program
     {
