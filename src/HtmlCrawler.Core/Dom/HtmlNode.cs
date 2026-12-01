@@ -41,13 +41,19 @@ namespace HtmlCrawler.Core.Dom
     /// </summary>
     public sealed class HtmlNode
     {
+        private static int lastId;
+
         private HtmlNode(HtmlNodeType type, string name)
         {
+            Id = System.Threading.Interlocked.Increment(ref lastId);
             Type = type;
             Name = name;
             Attributes = new MyList<HtmlAttribute>(0);
             Children = new MyList<HtmlNode>(0);
         }
+
+        /// <summary>Unique identity of the node object (used to count physical nodes).</summary>
+        public int Id { get; }
 
         public HtmlNodeType Type { get; }
 

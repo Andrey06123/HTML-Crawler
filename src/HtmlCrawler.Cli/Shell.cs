@@ -54,6 +54,17 @@ namespace HtmlCrawler.Cli
                         int changed = TreeEditor.Set(RequireDocument(), args[1], args[2], searchOptions);
                         output.WriteLine(changed == 0 ? "(no matches)" : "Updated " + Txt.FromInt(changed) + " node(s).");
                         break;
+                    case "copy":
+                        Require(args, 3, "COPY \"<source path>\" \"<target path>\"");
+                        int copied = TreeEditor.Copy(RequireDocument(), args[1], args[2], searchOptions);
+                        output.WriteLine(copied == 0 ? "(target path matches nothing)" : "Copied into " + Txt.FromInt(copied) + " node(s).");
+                        break;
+                    case "stats":
+                        TreeStats stats = TreeStats.Compute(RequireDocument().Root);
+                        output.WriteLine("Nodes in the document: " + Txt.FromInt(stats.LogicalNodes));
+                        output.WriteLine("Node objects in memory: " + Txt.FromInt(stats.PhysicalNodes));
+                        output.WriteLine("Shared node objects: " + Txt.FromInt(stats.SharedNodes));
+                        break;
                     case "tree":
                         output.Write(HtmlWriter.Structure(RequireDocument().Root));
                         break;
@@ -251,7 +262,10 @@ namespace HtmlCrawler.Cli
             output.WriteLine("  PRINT \"<path>\"          print the matching parts (\"//\" = whole document)");
             output.WriteLine("  SET \"<path>\" \"<value>\"  replace the content of the matching nodes with text/HTML");
             output.WriteLine("                          (attributes: SET \"//a/@href\" \"x.html\")");
-            output.WriteLine("  TREE                    show the tree model");
+            output.WriteLine("  COPY \"<src>\" \"<dst>\"    the content of <src> becomes the content of <dst>");
+            output.WriteLine("                          (shallow copy, shared until one side is modified)");
+            output.WriteLine("  TREE                    show the tree model (shared nodes are marked)");
+            output.WriteLine("  STATS                   document nodes vs. node objects in memory");
             output.WriteLine("  SAVE <file.html>        write the current document to a file");
             output.WriteLine("  PARALLEL ON|OFF [n]     parallel search on/off, n = number of threads");
             output.WriteLine("  BENCH \"<path>\" [reps]   compare sequential and parallel search time");
